@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { findPersonalData } from "./guard.ts";
+
+const file = (path: string, firstLine = "") => ({ path, firstLine });
+
+describe("personal-data guard", () => {
+  it("blocks a ledger file by name (Phase 0 exit criterion)", () => {
+    const result = findPersonalData([file("ledger.csv")]);
+    expect(result).toHaveLength(1);
+    expect(result[0]?.path).toBe("ledger.csv");
+  });
+
+  it("blocks vault files anywhere in the tree, any case", () => {
+    const paths = [
+      "public-data/Ledger-2026.csv",
+      "somewhere/vault.json",
+      "x/holdings.csv",
+      "backups/NZX-Legacy-backup-2026-11-26T1930.nzxlp-backup",
+      "NZX-Legacy-Vault/settings.json",
+      "app/score-log/2026-W48.json",
+      "scoring-config.json",
+    ];
+    expect(findPersonalData(paths.map((p) => file(p))).map((v) => v.path)).toEqual(paths);
+  });
+
+  it("blocks a renamed vault file by its schema header", () => {
+    const result = findPersonalData([file("public-data/prices/AIR.csv", "# schema=ledger v1")]);
+    expect(result[0]?.reason).toContain("ledger");
+  });
+
+  it("blocks downloaded market data, which we may not redistribute", () => {
+    const paths = [
+      "samples/FSF-dividends-paste.txt",
+      "market-data/prices/FSF.csv",
+      "anywhere/FSF Historical Data.csv",
+    ];
+    expect(findPersonalData(paths.map((p) => file(p))).map((v) => v.path)).toEqual(paths);
+  });
+
+  it("handles Windows path separators and a UTF-8 BOM", () => {
+    expect(findPersonalData([file("data\\ledger.csv")])).toHaveLength(1);
+    expect(findPersonalData([file("a.csv", "﻿# schema=snapshots v1")])).toHaveLength(1);
+  });
+
+  it("allows public market data and normal source files", () => {
+    const ok = [
+      file("public-data/prices/AIR.csv", "# schema=prices v1"),
+      file("public-data/universe.csv", "# schema=universe v1"),
+      file("core/ledger/replay.ts", "import x from 'y';"),
+      file(".vscode/settings.json", "{"),
+      file("docs/03-data-model.md", "# 03 — Data model"),
+    ];
+    expect(findPersonalData(ok)).toEqual([]);
+  });
+});

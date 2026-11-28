@@ -1,0 +1,25 @@
+{
+  "name": "nzx-legacy-portfolio",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Personal NZX research and record-keeping tool. Not financial advice.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "guard": "node engine/guard/cli.ts",
+    "check": "npm run typecheck && npm test && npm run guard"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2",
+    "vitest": "5.1.0"
+  },
+  "dependencies": {
+    "decimal.js": "10.6.0"
+  }
+}

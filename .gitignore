@@ -1,0 +1,24 @@
+# Tooling
+node_modules/
+dist/
+coverage/
+*.log
+
+# ---- PERSONAL DATA: must never be committed (see docs/02-architecture.md) ----
+# The guard (engine/guard) enforces this in CI too; these lines are belt and braces.
+*.nzxlp-backup
+*.vault.json
+vault.json
+ledger*.csv
+holdings*.csv
+snapshots*.csv
+favourites*.csv
+manual-metrics*.csv
+scoring-config*.json
+score-log/
+plans/
+NZX-Legacy-Vault/
+
+# ---- MARKET DATA: provider/site terms forbid redistribution (docs/DECISIONS.md D-19..D-21) ----
+samples/
+market-data/

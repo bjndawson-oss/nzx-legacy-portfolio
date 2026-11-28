@@ -1,0 +1,118 @@
+# Decisions log
+
+Newest at the bottom. Each entry: date, decision, why, alternatives, consequences.
+Status: **Accepted** / **Proposed** (awaiting owner) / **Superseded by D-xx**.
+
+---
+
+### D-01 — $0 hosting: GitHub Actions + public repo + GitHub Pages + local vault (2026-11-26, Accepted)
+- **Why:** public repos get free Actions and Pages; no server to run or pay for.
+- **Alternatives:** Cloudflare/Netlify (equal), local server (IT/exe risk), cloud DB (privacy) — see `02` §2.
+- **Consequences:** schedule delays and the 60-day inactivity rule (see KNOWN_LIMITATIONS L-07).
+
+### D-02 — Public market data / private personal data split (2026-11-26, Accepted)
+- **Why:** owner requirement; market data is public, personal data must never be public.
+- **Consequences:** scores are computed in the browser (D-11); commit guard + `.gitignore`.
+
+### D-03 — Sharesies, no CSV import assumed (2026-11-26, Accepted)
+- **Why:** owner reports no CSV export is available. Bulk manual entry is to be avoided.
+- **Approach:** opening snapshot + low-effort entry (quick-confirm from plan) + periodic holdings snapshots;
+  `BrokerInput` seam lets a future export be added without changing the ledger.
+- **Revisit:** Phase 0 Sharesies check.
+
+### D-04 — Start from an opening snapshot, not full history (2026-11-26, Accepted)
+- **Why:** history exists but isn't exportable; re-typing years of trades is impractical.
+- **Consequences:** performance is measured from the opening date; pre-opening returns are unknown (L-04).
+
+### D-05 — Non-NZX holdings tracked, not scored (2026-11-26, Accepted)
+- **Why:** owner holds a mix incl. outside NZX; scoring them needs other data sources.
+
+### D-06 — Scoring from free, above-board data; news as links only (2026-11-26, Accepted)
+- **Why:** owner: "not paid and all above board". Automated news sentiment needs paid/AI services
+  or scraping. Fundamentals for NZX are not reliably free → optional manual entry.
+
+### D-07 — End-of-day only, no live prices (2026-11-26, Accepted)
+- **Why:** NZX real-time data is licensed; no free legal live feed for an app. Weekly investing doesn't need it.
+
+### D-08 — Email deferred (2026-11-26, Accepted) · D-09 — Tax report deferred, tax fields recorded (2026-11-26, Accepted)
+
+### D-10 — TypeScript everywhere (2026-11-26, Accepted)
+- **Why:** shared `core/` between engine and app; owner's previous project was React + TS.
+- **Alternative:** Python engine + JS app — two implementations of the maths to keep in sync.
+
+### D-11 — Scores computed client-side from published raw metrics (2026-11-26, Accepted)
+- **Why:** keeps weights private, instant re-scoring, history re-computable.
+- **Consequence:** a future email summary would need weights + favourites as a GitHub secret.
+
+### D-12 — Fixed-point decimal (decimal.js), floats only for statistics (2026-11-26, Accepted)
+
+### D-13 — Average cost (2026-11-26, Accepted)
+- **Why:** matches how Sharesies shows "amount put in"; simple; NZ long-term holders generally aren't taxed on gains,
+  so lot-matching (FIFO) adds complexity without benefit. **Alternative:** FIFO — could be added later as a report.
+
+### D-14 — XIRR headline, TWR (Modified Dietz) secondary (2026-11-26, Accepted)
+- **Why:** XIRR reflects your weekly contributions; TWR is the fair comparison with an index fund.
+
+### D-15 — Append-only ledger with reversals/adjustments (2026-11-26, Accepted)
+
+### D-16 — Plain CSV/JSON files in a vault folder, ZIP-format backups (2026-11-26, Accepted)
+- **Why:** readable in decades without this app; owner wants offline/external-drive storage.
+
+### D-17 — Default plan mode: auto-invest split with review (2026-11-26, Proposed)
+- **Why:** owner already runs a Sharesies weekly auto-invest; this needs the least weekly effort and the fewest ledger entries.
+  Dynamic weekly mode is also built. **Owner to confirm (O-03).**
+
+### D-18 — "Risk" score: 10 = lowest risk (2026-11-26, Proposed)
+- **Why:** every score then reads "higher = better by your criteria", so the overall score is a simple weighted average.
+
+### D-19 — Price provider (Pending owner decision — research done 2026-11-27)
+Desk research of official pricing/terms pages (not yet tested hands-on):
+
+| Provider | Free NZX? | Free limits | Dividends | Redistribution |
+|---|---|---|---|---|
+| EODHD | Unconfirmed (pages conflict) | 20 calls/day, **1 year** history | Yes | Forbidden; personal use only |
+| Alpha Vantage | No NZ exchange listed | 25/day; full history premium | Premium | — |
+| Twelve Data | NZX (XNZE) "requires licence / not supported" | 800/day | No | "internal non-display" |
+| Marketstack | Unconfirmed | 100/**month** | Yes | non-commercial |
+| FMP | US-only on free (inferred) | 250/day | — | — |
+| Tiingo | Not stated, likely no | 1,000/day | — | "Internal use only" |
+| Yahoo / yfinance | — | — | — | Automated access forbidden → excluded |
+| **Frankfurter (FX)** | n/a | no key, no daily cap | n/a | Allowed → **FX primary** |
+
+**Finding that changes D-01/D-02:** no free provider allows republishing NZX prices in a **public** repo,
+and NZX licenses redistribution. Free data also gives only ~1 year of history for ~20 tickers/day, so
+"score every NZX company on 5–10 years of history" is not achievable at $0 legally.
+Proposed response: see D-20.
+
+### D-20 — Market data fetched privately, for a watchlist, with history built up over time (2026-11-27, Proposed)
+- Market data is fetched **with your own free key, for your own use**, and stored **only in your vault**
+  (no market data in the public repo). Public repo = code + docs only.
+- Preferred route: the app fetches directly in the browser when opened (needs the provider to allow
+  browser/CORS calls — Phase 0 test). Fallback: a **private** GitHub repo + Actions (free minutes) holding the data.
+- Scored universe becomes a **watchlist** (holdings + favourites + core fund, up to the daily call limit, ~15–18).
+- History: 1-year backfill, then grows daily. Long-run metrics show "missing (history building — available from <date>)".
+  Dividend history can be typed in once per company from its investor-relations page (public facts).
+- **Alternative:** a paid plan (breaks $0). **Owner chose the $0 watchlist (Option A) on 2026-11-27 → Accepted.**
+
+### D-21 — Manual-first market data; automated provider optional (2026-11-27, Proposed)
+- Owner had trouble signing up to EODHD. Marketstack checked: each symbol counts as one request, and free = 100 per month,
+  so ~20 tickers daily doesn't fit ([v1 docs](https://docs.apilayer.com/marketstack/docs/api-endpoints-v1)).
+- Dual-listed NZX companies on the ASX don't help: same licensing/redistribution limits, AUD prices, and it's not the line you hold.
+- Proposed: **you type a weekly closing price** per watchlist company (from Sharesies, ~5 min/week), and the app builds its
+  own weekly history. Dividends are entered when paid; past dividends are typed once from company investor-relations pages.
+  Optional backfill: import any price history you can legitimately download by hand, via a CSV template.
+- Price metrics switch to **weekly** data (e.g. volatility from weekly returns × √52) — `04` §10.1 to be updated.
+- The provider adapter stays, so EODHD (or another) can be switched on later with no redesign.
+- **Update 2026-11-28:** the owner can download daily price CSVs from investing.com and copy-paste dividend tables.
+  Checked against a real FSF sample (2020–2026): enough for every daily price metric except the 10-year ones.
+  So the plan is now: **investing.com download (~monthly) = main price source**, dividends pasted from the same site, and
+  typing weekly prices = fallback. Metrics stay **daily**. Files stay in the private vault (personal use, no redistribution).
+- Sample findings the importers must handle (each is a test case):
+  - Saturday/Sunday rows. Many in 2022–23 are about 15% off the real price → drop and report.
+  - Holiday filler rows: no volume, repeated price → drop and report.
+  - "K"/"M" volume suffixes, DD/MM/YYYY dates, newest row first.
+  - A 22% drop on 2026-04-01, a capital return, which the 40% detector would miss → lower `suspicious_jump_pct` to 15.
+  - Dividend paste: some amounts look divided by 0.85 → flag them. Type letters O and B are ambiguous → the owner confirms
+    dividend, special dividend or capital return. Ex-date 2026-04-08 vs price drop 2026-04-01 → the ex-date ↔ price-drop
+    cross-check flags it. The Yield column is ignored.
+- `samples/` and `market-data/` are git-ignored and blocked by the guard.
