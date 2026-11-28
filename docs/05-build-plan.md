@@ -74,6 +74,7 @@ Exit criteria:
 
 **Progress (2026-11-28):** first slice built: metrics (all of 04 §10.1 except manual), corporate-action adjustment,
 scoring + working, Companies list, company page with chart, Score settings, corporate-action form (D-25).
+Also done: dividends.co.nz paste reader (D-26), exchange rates from Frankfurter (D-27, Phase 1 FX item).
 Still to do: weekly snapshot storage, manual metrics entry, outbound links, offline caching, GitHub Pages.
 
 ## Phase 3 — Favourites

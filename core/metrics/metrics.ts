@@ -14,6 +14,7 @@
  */
 import { addDays, addYears, daysBetween, weekdaysBetween, type IsoDate } from "../dates.ts";
 import { adjustDividend, adjustPrices, type ActionEffect, type CorporateAction } from "../market/corporate-actions.ts";
+import { rateOn, type FxRow } from "../market/fx.ts";
 import type { DecisionRecord, StoredDividend, StoredPrice } from "../market/store.ts";
 import { Dec, roundTo } from "../money/decimal.ts";
 
@@ -106,6 +107,8 @@ export interface MetricsInput {
   listedDate: IsoDate | "";
   cutTolerancePct: string;
   jumpThresholdPct: string;
+  /** Exchange rates by dividend currency, each converting that currency into the price currency (sorted by date) */
+  fx?: ReadonlyMap<string, readonly FxRow[]>;
 }
 
 const MANUAL: MetricId[] = ["debt_to_equity", "interest_cover", "payout_ratio", "profitable_years_10", "news_flag"];
@@ -140,9 +143,19 @@ export function computeMetrics(input: MetricsInput): MetricsSnapshot {
   const adjDiv = (d: StoredDividend) => adjustDividend(d.exDate, new Dec(d.amountPerShare), input.actions);
   const isRegular = (d: StoredDividend) => d.kind === "ordinary" || d.kind === "pie_distribution";
   const priceCurrency = lastRaw?.currency ?? "";
-  /** First dividend whose currency differs from the price currency (needs FX, not loaded yet). */
-  const foreign = (list: readonly StoredDividend[]) => list.find((d) => d.currency && priceCurrency && d.currency !== priceCurrency);
-  const fxMiss = (id: MetricId, d: StoredDividend) => miss(id, "fraction", "currency_mismatch", `dividends are in ${d.currency} but the price is in ${priceCurrency}; needs exchange rates (coming later)`);
+  /**
+   * A dividend in the price's currency (today's share basis). Dividends in another currency are converted
+   * at the rate on their ex-date (04 §7); without a rate the result says why.
+   */
+  const inPriceCurrency = (d: StoredDividend): { amount: Dec; via: string } | { problem: string } => {
+    const amount = adjDiv(d);
+    if (!d.currency || !priceCurrency || d.currency === priceCurrency) return { amount, via: "" };
+    const rows = input.fx?.get(d.currency);
+    if (!rows || rows.length === 0) return { problem: `dividends are in ${d.currency} but the price is in ${priceCurrency}; load ${d.currency}→${priceCurrency} exchange rates under Import data → Exchange rates` };
+    const r = rateOn(rows, d.exDate);
+    if (!r) return { problem: `no ${d.currency}→${priceCurrency} exchange rate stored near ${d.exDate}; update exchange rates under Import data` };
+    return { amount: amount.mul(r.rate), via: `${d.currency} ${amount.toFixed()} × ${r.rate} (${r.date})` };
+  };
 
   /** Unadjustable actions inside [from, to] make a metric missing. */
   const crossesUnadjusted = (from: IsoDate, to: IsoDate): MetricValue["missing"] => {
@@ -165,11 +178,16 @@ export function computeMetrics(input: MetricsInput): MetricsSnapshot {
     if (!coverageFrom) return miss("div_yield_ttm", "fraction", "no_dividend_data");
     if (coverageFrom > addDays(D, -365)) return miss("div_yield_ttm", "fraction", "dividend_coverage_short", `dividends stored from ${coverageFrom}; need a full year`);
     const inYear = divs.filter((d) => isRegular(d) && d.exDate > addDays(D, -365));
-    const fx = foreign(inYear);
-    if (fx) return fxMiss("div_yield_ttm", fx);
-    const sum = inYear.reduce((s, d) => s.plus(adjDiv(d)), new Dec(0));
+    let sum = new Dec(0);
+    const lines: string[] = [];
+    for (const d of inYear) {
+      const c = inPriceCurrency(d);
+      if ("problem" in c) return miss("div_yield_ttm", "fraction", "currency_mismatch", c.problem);
+      sum = sum.plus(c.amount);
+      lines.push(c.via ? `${d.exDate} ${c.via} = ${c.amount.toFixed(4, Dec.ROUND_HALF_UP)}` : `${d.exDate} ${d.amountPerShare}`);
+    }
     return ok("div_yield_ttm", roundTo(sum.div(l.adj), 6), "fraction", [
-      ["Dividends per share, last 12 months", `${sum.toFixed()} (${inYear.length} payment${inYear.length === 1 ? "" : "s"}${inYear.length ? `: ${inYear.map((d) => `${d.exDate} ${d.amountPerShare}`).join(", ")}` : ""})`],
+      [`Dividends per share, last 12 months${priceCurrency ? ` (${priceCurrency})` : ""}`, `${sum.toFixed(4, Dec.ROUND_HALF_UP)} (${inYear.length} payment${inYear.length === 1 ? "" : "s"}${lines.length ? `: ${lines.join("; ")}` : ""})`],
       ["Price", `${l.close} on ${l.date}`],
     ]);
   });
@@ -325,15 +343,17 @@ export function computeMetrics(input: MetricsInput): MetricsSnapshot {
       if (s.date > addDays(start, 7)) return miss(id, "fraction", "too_little_history", `prices from ${s.date}; need ${years} years`);
       if (!coverageFrom) return miss(id, "fraction", "no_dividend_data");
       if (coverageFrom > start) return miss(id, "fraction", "dividend_coverage_short", `dividends stored from ${coverageFrom}; need from ${start}`);
-      const fx = foreign(divs.filter((d) => d.exDate > s.date));
-      if (fx) return fxMiss(id, fx);
       let units = new Dec(1);
       let count = 0;
+      let converted = 0;
       for (const d of divs) {
         if (d.kind === "capital_return" || d.exDate <= s.date) continue;
         const at = w.find((p) => p.date >= d.exDate);
         if (!at) continue;
-        units = units.plus(units.mul(adjDiv(d)).div(at.adj));
+        const c = inPriceCurrency(d);
+        if ("problem" in c) return miss(id, "fraction", "currency_mismatch", c.problem);
+        if (c.via) converted++;
+        units = units.plus(units.mul(c.amount).div(at.adj));
         count++;
       }
       const l = last as Pt;
@@ -341,7 +361,7 @@ export function computeMetrics(input: MetricsInput): MetricsSnapshot {
       return ok(id, stat(growth.toNumber() ** (1 / years) - 1), "fraction", [
         ["Start", `${s.adj.toFixed(4, Dec.ROUND_HALF_UP)} on ${s.date} (adjusted)`],
         ["End", `${l.close} on ${l.date}`],
-        ["Dividends reinvested", String(count)],
+        ["Dividends reinvested", `${count}${converted ? ` (${converted} converted to ${priceCurrency} at the ex-date exchange rate)` : ""}`],
         ["Growth of $1", `$${growth.toFixed(2, Dec.ROUND_HALF_UP)}`],
       ]);
     });

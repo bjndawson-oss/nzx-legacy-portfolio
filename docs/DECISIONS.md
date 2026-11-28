@@ -167,3 +167,14 @@ Proposed response: see D-20.
 - Dividends in a different currency from the price (ANZ: AUD dividends, NZD price on NZX) can't be used for yield or total
   return until exchange rates are loaded (Phase 1 FX), so those show `currency_mismatch`. Growth and cuts compare only the
   run of years, ending last year, in which every dividend is in one currency. Streak is currency-independent.
+
+### D-27 — Exchange rates from Frankfurter v2 (2026-11-28, Accepted)
+- Source: `https://api.frankfurter.dev/v2/rates?base=AUD&quotes=NZD&from=…&to=…` (free, no key, open data, CORS allowed,
+  so the browser app calls it directly). v1 is marked deprecated, so v2 is used. v2 returns every calendar day (weekends included).
+- Stored in the vault as `fx/<BASE>-<QUOTE>.csv` (schema `fx v1`). Rates are kept exactly as received; stored rates are never
+  overwritten (differences reported). The update stops at yesterday because today's rate can still change.
+- Conversion (04 §7): a dividend in another currency is converted at the rate on the latest stored date ≤ its ex-date,
+  no more than 7 days earlier; otherwise the metric is missing with the reason. The working shows each conversion.
+- Only pairs actually needed are fetched: dividend currency → the ticker's price currency (today: AUD → NZD for ANZ).
+- Check: ANZ Nov 2026 AUD 0.83 × 1.2286 = NZD 1.0197, against investing.com's 1.0221, which confirms D-26's finding that
+  investing.com shows converted amounts. Yield 4.31% on the 27 Nov 2026 close.

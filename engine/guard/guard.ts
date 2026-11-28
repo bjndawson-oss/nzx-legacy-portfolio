@@ -55,6 +55,7 @@ const PRIVATE_SCHEMAS = new Set([
   "dividends",
   "market-decisions",
   "corporate-actions",
+  "fx",
   "import-log",
 ]);
 

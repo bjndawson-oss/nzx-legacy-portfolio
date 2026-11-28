@@ -15,6 +15,7 @@ import {
   type StoredDividend,
   type StoredPrice,
 } from "../../../core/market/store.ts";
+import { fxFilePath, parseFxFile, serialiseFxFile, type FxRow } from "../../../core/market/fx.ts";
 import { ACTIONS_FILE, parseActions, serialiseActions, type CorporateAction } from "../../../core/market/corporate-actions.ts";
 import { SCORING_CONFIG_FILE, defaultConfig, parseConfig, serialiseConfig, type ScoringConfig } from "../../../core/scoring/config.ts";
 import { WATCHLIST_FILE, parseWatchlist, type WatchEntry } from "../../../core/watchlist/watchlist.ts";
@@ -105,4 +106,19 @@ export async function loadScoringConfig(vault: FolderVault): Promise<{ config: S
 
 export async function saveScoringConfig(vault: FolderVault, config: ScoringConfig): Promise<void> {
   await vault.writeAtomic(SCORING_CONFIG_FILE, serialiseConfig(config));
+}
+
+// ---------- exchange rates ----------
+
+export async function loadFx(vault: FolderVault, base: string, quote: string): Promise<FxRow[]> {
+  const path = fxFilePath(base, quote);
+  const text = await vault.read(path);
+  if (text === null) return [];
+  const r = parseFxFile(text);
+  failOnProblems(path, r.problems);
+  return r.rows;
+}
+
+export async function saveFx(vault: FolderVault, base: string, quote: string, rows: FxRow[]): Promise<void> {
+  await vault.writeAtomic(fxFilePath(base, quote), serialiseFxFile(rows));
 }

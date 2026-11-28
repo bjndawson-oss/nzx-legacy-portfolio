@@ -1,5 +1,6 @@
 /** Loads everything the company views need from the vault, and turns it into metrics and scores. */
 import type { CorporateAction } from "../../core/market/corporate-actions.ts";
+import type { FxRow } from "../../core/market/fx.ts";
 import { latestDecisions, type DecisionRecord, type StoredDividend, type StoredPrice } from "../../core/market/store.ts";
 import { computeMetrics, type MetricId, type MetricValue, type MetricsSnapshot, type Unit } from "../../core/metrics/metrics.ts";
 import type { ScoringConfig } from "../../core/scoring/config.ts";
@@ -7,7 +8,7 @@ import { scoreUniverse, type TickerScores } from "../../core/scoring/score.ts";
 import { isScored, type WatchEntry } from "../../core/watchlist/watchlist.ts";
 import { Dec } from "../../core/money/decimal.ts";
 import type { FolderVault } from "./vault/folder-vault.ts";
-import { loadActions, loadDecisions, loadDividends, loadPrices, loadScoringConfig, loadWatchlist } from "./vault/market-files.ts";
+import { loadActions, loadFx, loadDecisions, loadDividends, loadPrices, loadScoringConfig, loadWatchlist } from "./vault/market-files.ts";
 
 export interface TickerData {
   entry: WatchEntry;
@@ -22,6 +23,33 @@ export interface VaultData {
   decisions: DecisionRecord[];
   config: ScoringConfig;
   configSaved: boolean;
+  /** Stored exchange rates by "AUD-NZD" */
+  fx: Map<string, FxRow[]>;
+}
+
+export interface FxNeed {
+  base: string;
+  quote: string;
+  /** Earliest ex-date that needs converting */
+  from: string;
+  tickers: string[];
+}
+
+/** Currency pairs needed to convert dividends into each ticker's price currency. */
+export function neededFxPairs(tickers: readonly TickerData[]): FxNeed[] {
+  const needs = new Map<string, FxNeed>();
+  for (const t of tickers) {
+    const quote = t.prices.at(-1)?.currency || t.entry.currency;
+    for (const d of t.dividends) {
+      if (!d.currency || !quote || d.currency === quote) continue;
+      const key = `${d.currency}-${quote}`;
+      const n = needs.get(key) ?? { base: d.currency, quote, from: d.exDate, tickers: [] };
+      if (d.exDate < n.from) n.from = d.exDate;
+      if (!n.tickers.includes(t.entry.ticker)) n.tickers.push(t.entry.ticker);
+      needs.set(key, n);
+    }
+  }
+  return [...needs.values()].sort((a, b) => (a.base < b.base ? -1 : 1));
 }
 
 export async function loadVaultData(vault: FolderVault): Promise<VaultData> {
@@ -37,7 +65,9 @@ export async function loadVaultData(vault: FolderVault): Promise<VaultData> {
       }
     }),
   );
-  return { tickers, decisions, config: cfg.config, configSaved: cfg.saved };
+  const fx = new Map<string, FxRow[]>();
+  for (const n of neededFxPairs(tickers)) fx.set(`${n.base}-${n.quote}`, await loadFx(vault, n.base, n.quote));
+  return { tickers, decisions, config: cfg.config, configSaved: cfg.saved, fx };
 }
 
 export interface Analysis {
@@ -46,6 +76,17 @@ export interface Analysis {
   snapshots: Map<string, MetricsSnapshot>;
   /** Scores for companies only (funds are tracked, not scored) */
   scores: Map<string, TickerScores>;
+}
+
+/** Rates converting each of this ticker's dividend currencies into its price currency. */
+function fxFor(data: VaultData, t: TickerData): Map<string, FxRow[]> {
+  const quote = t.prices.at(-1)?.currency || t.entry.currency;
+  const out = new Map<string, FxRow[]>();
+  for (const [pair, rows] of data.fx) {
+    const [base, q] = pair.split("-");
+    if (q === quote && base) out.set(base, rows);
+  }
+  return out;
 }
 
 export function analyse(data: VaultData, config: ScoringConfig): Analysis {
@@ -58,6 +99,7 @@ export function analyse(data: VaultData, config: ScoringConfig): Analysis {
         ticker: t.entry.ticker, asOf, prices: t.prices, dividends: t.dividends, actions: t.actions,
         decisions: latestDecisions(data.decisions, t.entry.ticker), listedDate: t.entry.listedDate,
         cutTolerancePct: config.cutTolerancePct, jumpThresholdPct: config.jumpThresholdPct,
+        fx: fxFor(data, t),
       }),
     );
   }

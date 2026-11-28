@@ -165,6 +165,25 @@ describe("dividends in another currency (e.g. AUD dividends, NZD price)", () => 
     expect(s.metrics.div_yield_ttm.missing?.detail).toContain("AUD but the price is in NZD");
   });
 
+  it("with exchange rates, foreign dividends are converted at the ex-date rate", () => {
+    const exA = addDays(asOf, -200);
+    const exB = addDays(asOf, -30);
+    const fx = new Map([["AUD", [
+      { date: addDays(exA, -2), rate: "1.10", source: "t", fetchedAt: "" },
+      { date: addDays(exB, -1), rate: "1.20", source: "t", fetchedAt: "" },
+    ]]]);
+    const s = run({ prices, asOf, fx, dividends: [aud("2020-03-01", "0.1"), aud(exA, "0.10"), aud(exB, "0.0916666666666666666666666666666667")] });
+    // 0.10 × 1.10 + 0.0916… × 1.20 = 0.11 + 0.11 = 0.22 → ÷ 4.40 = 0.05
+    expect(s.metrics.div_yield_ttm.value).toBe("0.050000");
+    expect(s.metrics.div_yield_ttm.inputs[0]![1]).toContain("× 1.10");
+  });
+
+  it("a missing rate near the ex-date is reported", () => {
+    const fx = new Map([["AUD", [{ date: "2020-01-01", rate: "1.1", source: "t", fetchedAt: "" }]]]);
+    const s = run({ prices, asOf, fx, dividends: [aud("2020-03-01", "0.1"), aud(addDays(asOf, -30), "0.1")] });
+    expect(s.metrics.div_yield_ttm.missing?.detail).toMatch(/no AUD→NZD exchange rate stored near/);
+  });
+
   it("growth and cuts compare years in one currency; a switch further back is ignored", () => {
     const dividends = [div("2016-03-01", "0.8"), div("2017-03-01", "0.8")];
     for (let y = 2018; y <= 2025; y++) dividends.push(aud(`${y}-03-01`, y === 2021 ? "0.3" : "0.5"));

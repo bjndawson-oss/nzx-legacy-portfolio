@@ -267,7 +267,7 @@ const LOG_HEADER = ["imported_at", "kind", "ticker", "file_name", "file_size", "
 
 export interface ImportLogEntry {
   importedAt: string;
-  kind: "prices" | "dividends";
+  kind: "prices" | "dividends" | "fx";
   ticker: string;
   fileName: string;
   fileSize: string;

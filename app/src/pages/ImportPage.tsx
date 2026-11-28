@@ -3,11 +3,12 @@ import type { WatchEntry } from "../../../core/watchlist/watchlist.ts";
 import type { FolderVault } from "../vault/folder-vault.ts";
 import { loadWatchlist } from "../vault/market-files.ts";
 import { DividendImport } from "./DividendImport.tsx";
+import { FxImport } from "./FxImport.tsx";
 import { PriceImport } from "./PriceImport.tsx";
 
 export function ImportPage({ vault }: { vault: FolderVault }) {
   const [watchlist, setWatchlist] = useState<WatchEntry[] | null>(null);
-  const [mode, setMode] = useState<"prices" | "dividends">("prices");
+  const [mode, setMode] = useState<"prices" | "dividends" | "fx">("prices");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -24,8 +25,11 @@ export function ImportPage({ vault }: { vault: FolderVault }) {
       <div className="subtabs">
         <button className={mode === "prices" ? "tab active" : "tab"} onClick={() => setMode("prices")}>Price files</button>
         <button className={mode === "dividends" ? "tab active" : "tab"} onClick={() => setMode("dividends")}>Dividends (paste)</button>
+        <button className={mode === "fx" ? "tab active" : "tab"} onClick={() => setMode("fx")}>Exchange rates</button>
       </div>
-      {mode === "prices" ? <PriceImport vault={vault} watchlist={watchlist} /> : <DividendImport vault={vault} watchlist={watchlist} />}
+      {mode === "prices" && <PriceImport vault={vault} watchlist={watchlist} />}
+      {mode === "dividends" && <DividendImport vault={vault} watchlist={watchlist} />}
+      {mode === "fx" && <FxImport vault={vault} />}
     </section>
   );
 }
