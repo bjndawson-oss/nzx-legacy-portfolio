@@ -116,3 +116,16 @@ Proposed response: see D-20.
     dividend, special dividend or capital return. Ex-date 2026-04-08 vs price drop 2026-04-01 → the ex-date ↔ price-drop
     cross-check flags it. The Yield column is ignored.
 - `samples/` and `market-data/` are git-ignored and blocked by the guard.
+
+### D-22 — Dividend source priority, and splitting combined lines (2026-11-28, Accepted)
+- Checking the FSF paste against declarations the owner found confirmed that investing.com can (a) divide amounts by 0.85
+  and (b) **merge an ordinary and a special dividend into one line** (Mar 2026: 24c interim + 16c special shown as 0.4705882 = 0.40 ÷ 0.85).
+- Priority when sources disagree: **company announcement > NZX record > aggregator sites** (investing.com, Stock Analysis, etc.).
+  Aggregator figures may also be "adjusted" (one source scaled older FCG dividends by ~⅔), and some summaries mix FCG with FSF.
+- The dividend preview will let the owner **split one line into several** (e.g. ordinary + special) and record which source
+  confirmed each amount. Specials stay out of `div_yield_ttm` by default (`include_special_dividends_in_yield = false`).
+
+### D-23 — Watchlist/holdings list is private (2026-11-28, Accepted)
+- Earlier docs put `universe.csv` in the public repo. A list of tickers the owner holds is personal, so the universe/watchlist
+  now lives **only in the vault**. The repo never contains tickers the owner holds.
+- First watchlist (owner's NZX holdings): 8 companies scored, 9 funds/ETFs tracked only. Kept in the vault, not here.

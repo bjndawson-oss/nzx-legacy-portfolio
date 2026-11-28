@@ -32,20 +32,28 @@ Exit criteria:
 - 👤 Spike results and chosen provider written in `DECISIONS.md` (or a decision to go manual-first).
 - 👤 Browser spike results recorded; vault location decided (O-02).
 
-## Phase 1 — Data engine (GitHub Actions → public data)
+## Phase 1 — Market data in your vault (re-scoped 2026-11-28, see D-20…D-23)
 
-**Ships:** a public repo that updates itself every weekday with prices, dividends and FX.
+**Ships:** the app shell (with disclaimer) on GitHub Pages, your private vault folder, your watchlist, and an
+**Import screen**: drop in investing.com price files and paste dividend tables, review every flag, then save
+clean CSVs into the vault. No market data ever goes to GitHub.
 
-Tasks: `universe.csv` (start with ~20 tickers incl. your NZX holdings, then all NZX ordinary shares);
-`core/schemas`; provider adapter(s) + manual CSV adapter; FX adapter; staging + atomic publish;
-run reports; manifest; suspicious-jump flags; corporate-actions file (hand-confirmed); backfill command.
+Already built (Phase 0 work): price-CSV importer, dividend-paste reader, ex-date cross-check, guard.
+
+Tasks: vault (FolderVault + BrowserVault fallback, atomic writes, checksums); watchlist editor (ticker, name,
+company/fund, scored yes/no); import preview with flag decisions (exclude bad row / confirm capital return /
+split a dividend line / mark source confirmed); merge new downloads into existing history (overlaps ignored,
+conflicts shown); corporate-actions list (hand-confirmed); FX from Frankfurter (allowed; fetched in the browser);
+Data status page (last import per ticker, stale warnings).
 
 Exit criteria:
-- 🧪 Adapter tests against recorded sample responses (no live calls in CI).
-- 🧪 Failure tests: provider error on 1 ticker → others publish, that one is `stale`, old file untouched.
-- 🧪 A run that would shrink a file fails with no commit. A rate limit stops cleanly.
-- 🧪 Manual CSV for a ticker validates and merges; bad manual CSV is rejected with line numbers.
-- 👤 Five consecutive scheduled weekday runs succeed; the run report is readable.
+- 🧪 Merge: a second, overlapping download adds only new days; a changed old value is shown as a conflict, never silently overwritten.
+- 🧪 Flag decisions are recorded with date + reason and are reproducible (re-importing the same file gives the same result).
+- 🧪 Vault write is atomic: a simulated failure mid-save leaves the previous files intact; checksum mismatch is reported on open.
+- 🧪 Guard: no vault or market-data file can be committed.
+- 👤 You import all 17 tickers' prices and the 8 companies' dividends, and the Data status page is all green or explained.
+
+*(The original GitHub-Actions data engine is kept as an optional later add-on, if a provider ever allows it.)*
 
 ## Phase 2 — Company view & scoring
 
