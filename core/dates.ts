@@ -45,3 +45,21 @@ export function isWeekend(date: IsoDate): boolean {
 export function daysBetween(a: IsoDate, b: IsoDate): number {
   return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 }
+
+/** date + n calendar days (n may be negative). */
+export function addDays(date: IsoDate, n: number): IsoDate {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Same calendar date n years later/earlier; 29 Feb becomes 28 Feb in non-leap years. */
+export function addYears(date: IsoDate, n: number): IsoDate {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  return build(y + n, m, d) ?? build(y + n, m, d - 1) ?? date;
+}
+
+/** Monday–Friday days in (a, b]. NZX public holidays aren't known yet, so this slightly over-counts. */
+export function weekdaysBetween(a: IsoDate, b: IsoDate): number {
+  let count = 0;
+  for (let d = addDays(a, 1); d <= b; d = addDays(d, 1)) if (!isWeekend(d)) count++;
+  return count;
+}

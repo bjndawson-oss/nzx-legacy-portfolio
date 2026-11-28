@@ -16,6 +16,9 @@ favourites*.csv
 manual-metrics*.csv
 watchlist*.csv
 scoring-config*.json
+corporate-actions*.csv
+market-decisions*.csv
+import-log*.csv
 score-log/
 plans/
 NZX-Legacy-Vault/

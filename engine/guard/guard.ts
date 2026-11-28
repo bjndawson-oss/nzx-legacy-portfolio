@@ -31,6 +31,7 @@ const FORBIDDEN_NAME_PATTERNS: ReadonlyArray<{ pattern: RegExp; reason: string }
   { pattern: /(^|\/)manual-metrics[^/]*\.csv$/i, reason: "manual metrics" },
   { pattern: /(^|\/)watchlist[^/]*\.csv$/i, reason: "watchlist (reveals your holdings)" },
   { pattern: /(^|\/)market-decisions[^/]*\.csv$/i, reason: "your decisions on market data" },
+  { pattern: /(^|\/)corporate-actions[^/]*\.csv$/i, reason: "your recorded corporate actions (vault file)" },
   { pattern: /(^|\/)import-log[^/]*\.csv$/i, reason: "your import log" },
   { pattern: /(^|\/)Market_Data_Files\//i, reason: "downloaded market data (not ours to publish)" },
   { pattern: /(^|\/)scoring-config[^/]*\.json$/i, reason: "scoring weights" },
@@ -53,6 +54,7 @@ const PRIVATE_SCHEMAS = new Set([
   "prices",
   "dividends",
   "market-decisions",
+  "corporate-actions",
   "import-log",
 ]);
 

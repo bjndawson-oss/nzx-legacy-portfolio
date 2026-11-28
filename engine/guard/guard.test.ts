@@ -48,6 +48,7 @@ describe("personal-data guard", () => {
       file("x/prices/NZX-ABC.csv", "# schema=prices v1"),
       file("x/dividends/NZX-ABC.csv", "# schema=dividends v1"),
       file("market-decisions.csv"),
+      file("corporate-actions.csv"),
       file("import-log.csv"),
       file("Temp/Market_Data_Files/ABC.csv"),
     ];

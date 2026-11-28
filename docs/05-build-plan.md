@@ -72,6 +72,10 @@ Exit criteria:
 - 👤 You change a weight → scores and ranking update instantly; the working explains every number.
 - 👤 Works offline after first load; every price/score shows its date and source.
 
+**Progress (2026-11-28):** first slice built: metrics (all of 04 §10.1 except manual), corporate-action adjustment,
+scoring + working, Companies list, company page with chart, Score settings, corporate-action form (D-25).
+Still to do: weekly snapshot storage, manual metrics entry, outbound links, offline caching, GitHub Pages.
+
 ## Phase 3 — Favourites
 
 **Ships:** starring, favourites view, score history, week-on-week changes, on-screen alerts.

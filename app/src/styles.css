@@ -69,3 +69,37 @@ td.decision { display: flex; flex-direction: column; gap: 4px; min-width: 220px;
 input.amount { width: 7em; min-width: 0; }
 select.needs { border-color: var(--warn); }
 h3 { margin-top: 4px; }
+/* companies & company page */
+tr.clickable { cursor: pointer; }
+tr.clickable:hover td { background: var(--notice); }
+td.section-row { padding-top: 14px; font-style: italic; }
+.company-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.company-head h2 { margin: 0 0 4px; }
+.big { font-size: 1.25rem; color: var(--text); }
+.notice-warn { border: 1px solid var(--warn); border-radius: 6px; padding: 8px 12px; margin: 8px 0; }
+.notice-warn ul { margin: 4px 0; }
+.score-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.score-tile { border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; min-width: 150px; }
+.score-tile strong { font-size: 1.5rem; }
+.working { margin: 12px 0 20px; }
+.working h4 { margin: 8px 0; }
+details summary { cursor: pointer; color: var(--accent); margin: 6px 0; }
+/* chart */
+.chart-controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.chart-controls .subtabs { margin: 0; }
+.chart-box { position: relative; width: 100%; margin-top: 8px; }
+.chart-box svg { display: block; touch-action: none; }
+.grid-line { stroke: var(--border); stroke-width: 1; }
+.axis-label { fill: var(--muted); font-size: 11px; }
+.price-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.price-dot { fill: var(--accent); stroke: var(--card); stroke-width: 2; }
+.crosshair { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.marker-line { stroke: var(--warn); stroke-width: 1; stroke-dasharray: 4 3; }
+.chart-tip { position: absolute; pointer-events: none; background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 0.85rem; box-shadow: 0 2px 8px rgba(0,0,0,0.12); min-width: 150px; }
+input.check { width: auto; min-width: 0; vertical-align: middle; }
+/* forms & settings */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px 12px; margin-top: 8px; }
+.form-grid label { font-size: 0.85rem; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
+.form-grid .wide { grid-column: 1 / -1; margin: 2px 0; }
+.settings-block { margin: 16px 0 24px; }
+label.inline { display: inline-flex; align-items: center; gap: 6px; margin-right: 16px; }

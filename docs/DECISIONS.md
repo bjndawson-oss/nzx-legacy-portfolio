@@ -138,3 +138,21 @@ Proposed response: see D-20.
 - Drive letter may change between PCs; the app re-asks for the folder (browser security also asks once per session).
 - Update 2026-11-28: the owner set up the vault in a subfolder of the stick and moved `Backups/` and `Market_Data_Files/`
   inside it. The first end-to-end test passed: connect → set up → edit watchlist → save from Edge on the work PC.
+
+### D-25 — First slice of Phase 2: measures, scores and corporate actions (2026-11-28, Accepted)
+- Built on the owner's imported prices before loading more data by hand. New: Companies tab (ranked list + funds),
+  company page (price chart, every measure with its inputs, score working), Score settings tab, corporate actions.
+- **Dividend coverage** = the earliest ex-date stored for the ticker. Earlier years count as missing, not zero, because a pasted
+  table may not go back further. A "complete year" is a calendar year fully after that date and before the snapshot year.
+- **DPS** (dividends per share) for yield, growth, streak and cuts = ordinary + PIE distributions. Specials and capital returns
+  are left out (one-offs, D-22). Total return includes specials; capital returns are handled by the price adjustment instead.
+- **Snapshot date** = the latest price date across the watchlist. Each ticker uses its latest close on or before it.
+- **Corporate actions** live in the vault as `corporate-actions.csv` (appended, hand-confirmed). The adjustment follows 04 §6.
+  An action that can't be turned into a factor makes the metrics crossing it missing (`unadjusted_corporate_action`).
+- **Big-move warnings** on a company page: a ≥ 15% day-to-day move on the adjusted series is explained by a recorded action
+  (±5 days), a dividend ex-date, or a "keep" decision with a reason other than "unknown". A decision marked capital return/split
+  with no recorded action still warns, because earlier prices aren't adjusted yet.
+- Display-only price measures (not scored): price change 1y, 3y and 5y per year, and price vs 200-day average ("trend").
+- Liquidity needs ≥ 20 trading days (the spec only set the volume rule); NZX holidays aren't known yet, so "5 trading days" counts weekdays.
+- First run on the owner's data: all scores show Insufficient data, as expected. 6 companies had only a 1-month price download,
+  and no dividends are loaded yet. Volatility (a ranked measure) needs at least 5 companies with a year of prices.

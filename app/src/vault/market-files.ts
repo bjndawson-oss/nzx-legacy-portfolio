@@ -15,6 +15,8 @@ import {
   type StoredDividend,
   type StoredPrice,
 } from "../../../core/market/store.ts";
+import { ACTIONS_FILE, parseActions, serialiseActions, type CorporateAction } from "../../../core/market/corporate-actions.ts";
+import { SCORING_CONFIG_FILE, defaultConfig, parseConfig, serialiseConfig, type ScoringConfig } from "../../../core/scoring/config.ts";
 import { WATCHLIST_FILE, parseWatchlist, type WatchEntry } from "../../../core/watchlist/watchlist.ts";
 import { VaultError, type FolderVault } from "./folder-vault.ts";
 
@@ -73,4 +75,34 @@ export async function loadImportLog(vault: FolderVault): Promise<ImportLogEntry[
 export async function appendImportLog(vault: FolderVault, entry: ImportLogEntry): Promise<void> {
   const existing = await loadImportLog(vault);
   await vault.writeAtomic(IMPORT_LOG_FILE, serialiseImportLog([...existing, entry]));
+}
+
+// ---------- corporate actions ----------
+
+export async function loadActions(vault: FolderVault): Promise<CorporateAction[]> {
+  const text = await vault.read(ACTIONS_FILE);
+  if (text === null) return [];
+  const r = parseActions(text);
+  failOnProblems(ACTIONS_FILE, r.problems);
+  return r.rows;
+}
+
+export async function appendAction(vault: FolderVault, action: CorporateAction): Promise<void> {
+  const existing = await loadActions(vault);
+  await vault.writeAtomic(ACTIONS_FILE, serialiseActions([...existing, action]));
+}
+
+// ---------- scoring settings ----------
+
+/** Your saved settings, or the defaults if none saved yet. A broken file is reported, never replaced. */
+export async function loadScoringConfig(vault: FolderVault): Promise<{ config: ScoringConfig; saved: boolean }> {
+  const text = await vault.read(SCORING_CONFIG_FILE);
+  if (text === null) return { config: defaultConfig(), saved: false };
+  const r = parseConfig(text);
+  if (!r.config) throw new VaultError(`${SCORING_CONFIG_FILE}: ${r.problems.slice(0, 3).join("; ")}. Fix it, or delete it to go back to the defaults.`);
+  return { config: r.config, saved: true };
+}
+
+export async function saveScoringConfig(vault: FolderVault, config: ScoringConfig): Promise<void> {
+  await vault.writeAtomic(SCORING_CONFIG_FILE, serialiseConfig(config));
 }

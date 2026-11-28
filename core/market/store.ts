@@ -43,12 +43,12 @@ export function matchFileToTicker(fileName: string, tickers: readonly string[]):
 
 // ---------- shared CSV reading ----------
 
-interface Table {
+export interface Table {
   rows: { line: number; values: Record<string, string> }[];
   problems: { line: number; message: string }[];
 }
 
-function readTable(text: string, schema: string, version: number, header: readonly string[]): Table {
+export function readTable(text: string, schema: string, version: number, header: readonly string[]): Table {
   const head = readSchemaLine(text);
   if (!head || head.schema !== schema) return { rows: [], problems: [{ line: 1, message: `Not a ${schema} file` }] };
   if (head.version > version) return { rows: [], problems: [{ line: 1, message: `${schema} file v${head.version} is newer than this app (v${version})` }] };
