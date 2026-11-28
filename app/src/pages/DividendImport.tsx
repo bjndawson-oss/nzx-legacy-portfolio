@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { crossCheckExDates } from "../../../core/checks/ex-date-crosscheck.ts";
+import { looksLikeDividendsCoNz, readDividendsCoNzPaste } from "../../../core/import/dividends-co-nz.ts";
 import { readInvestingDividendPaste } from "../../../core/import/investing-dividends.ts";
 import {
   DIVIDEND_KINDS,
@@ -29,7 +30,12 @@ interface Row {
   /** Amount as originally pasted, for split lines */
   originalAmount: string;
   siteType: string;
+  currency: string;
+  source: string;
+  likelyDuplicate: boolean;
 }
+
+const CURRENCIES = ["NZD", "AUD", "USD"];
 
 const KIND_LABEL: Record<DividendKind, string> = {
   ordinary: "Ordinary dividend",
@@ -55,13 +61,16 @@ export function DividendImport({ vault, watchlist }: { vault: FolderVault; watch
   const [prices, setPrices] = useState<StoredPrice[]>([]);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [site, setSite] = useState("");
   const entry = watchlist.find((w) => w.ticker === ticker);
 
   const read = async () => {
     setMessage(null);
     setBusy(true);
     try {
-      const r = readInvestingDividendPaste(paste);
+      const fromDcn = looksLikeDividendsCoNz(paste);
+      const r = fromDcn ? readDividendsCoNzPaste(paste) : readInvestingDividendPaste(paste);
+      setSite(fromDcn ? "dividends.co.nz" : "investing.com");
       setPasteErrors(r.errors.map((e) => e.message));
       const [ex, pr] = await Promise.all([loadDividends(vault, ticker), loadPrices(vault, ticker)]);
       setExisting(ex);
@@ -72,6 +81,7 @@ export function DividendImport({ vault, watchlist }: { vault: FolderVault; watch
           id: nextId++, exDate: d.exDate, payDate: d.payDate, amount: d.amountPerShare,
           kind: d.suggestedKind === "ordinary" ? "ordinary" : defaultKind, confirmedBy: "aggregator", note: d.siteType ? `site type ${d.siteType}` : "",
           warnings: d.warnings, originalAmount: d.amountPerShare, siteType: d.siteType,
+          currency: d.currency || entry?.currency || "NZD", source: d.source, likelyDuplicate: d.likelyDuplicate ?? false,
         })),
       );
     } catch (e) {
@@ -91,7 +101,10 @@ export function DividendImport({ vault, watchlist }: { vault: FolderVault; watch
   if (!rows) {
     return (
       <div>
-        <p className="muted">Copy the dividend table from the website (e.g. investing.com's Dividends tab) and paste it below.</p>
+        <p className="muted">
+          Copy the dividend table from the website and paste it below. The app reads tables from <strong>dividends.co.nz</strong> (Dividend history page)
+          and <strong>investing.com</strong> (Dividends tab), and works out which one you pasted.
+        </p>
         <p>
           <label>
             Company / fund{" "}
@@ -111,7 +124,7 @@ export function DividendImport({ vault, watchlist }: { vault: FolderVault; watch
   const update = (id: number, change: Partial<Row>) => setRows(rows.map((r) => (r.id === id ? { ...r, ...change } : r)));
   const split = (row: Row) => {
     const i = rows.findIndex((r) => r.id === row.id);
-    const copy: Row = { ...row, id: nextId++, amount: "", kind: "special", warnings: [], note: `split from ${row.originalAmount}` };
+    const copy: Row = { ...row, id: nextId++, amount: "", kind: "special", warnings: [], likelyDuplicate: false, note: `split from ${row.originalAmount}` };
     setRows([...rows.slice(0, i + 1), copy, ...rows.slice(i + 1)]);
   };
   const remove = (id: number) => setRows(rows.filter((r) => r.id !== id));
@@ -130,8 +143,8 @@ export function DividendImport({ vault, watchlist }: { vault: FolderVault; watch
   const incoming: StoredDividend[] =
     problems.length === 0
       ? rows.map((r) => ({
-          exDate: r.exDate, payDate: r.payDate, amountPerShare: r.amount, currency: entry?.currency ?? "NZD", kind: r.kind as DividendKind,
-          imputationCreditPerShare: "", source: "investing.com-paste", confirmedBy: r.confirmedBy, fetchedAt, note: r.note,
+          exDate: r.exDate, payDate: r.payDate, amountPerShare: r.amount, currency: r.currency, kind: r.kind as DividendKind,
+          imputationCreditPerShare: "", source: r.source, confirmedBy: r.confirmedBy, fetchedAt, note: r.note,
         }))
       : [];
   const merge = mergeDividends(existing, incoming);
@@ -157,20 +170,36 @@ export function DividendImport({ vault, watchlist }: { vault: FolderVault; watch
   return (
     <div>
       <h3>Review dividends for {ticker} {entry?.name}</h3>
+      <p className="small muted">Read as a {site} table: {rows.length} row(s).</p>
       {pasteErrors.length > 0 && <div className="error"><p>Parts of the paste couldn't be read:</p><ul>{pasteErrors.map((e, i) => <li key={i}>{e}</li>)}</ul></div>}
       {prices.length === 0 && <p className="muted">Tip: import this company's price file first, so ex-dates can be checked against price drops.</p>}
       <p className="muted">
         Enter the <strong>cash amount declared per share</strong> (before imputation credits). If the website merged an ordinary and a special
         dividend, use <em>Split</em>. Check unusual amounts against the company's announcement where you can.
       </p>
+      <p>
+        <button disabled={!rows.some((r) => r.kind === "")} onClick={() => setRows(rows.map((r) => (r.kind === "" ? { ...r, kind: entry?.kind === "fund" ? "pie_distribution" : "ordinary" } : r)))}>
+          Set all unconfirmed to {entry?.kind === "fund" ? "PIE / fund distribution" : "Ordinary dividend"}
+        </button>{" "}
+        {rows.some((r) => r.likelyDuplicate) && (
+          <button onClick={() => setRows(rows.filter((r) => !r.likelyDuplicate))}>
+            Remove {rows.filter((r) => r.likelyDuplicate).length} likely duplicate(s), keeping the later date of each pair
+          </button>
+        )}
+      </p>
       <table className="grid">
-        <thead><tr><th>Ex-date</th><th>Paid</th><th>Amount</th><th>Kind</th><th>Checked against</th><th>Notes / warnings</th><th /></tr></thead>
+        <thead><tr><th>Ex-date</th><th>Paid</th><th>Amount</th><th>Currency</th><th>Kind</th><th>Checked against</th><th>Notes / warnings</th><th /></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
               <td><input type="date" value={r.exDate} onChange={(e) => update(r.id, { exDate: e.target.value })} /></td>
               <td><input type="date" value={r.payDate} onChange={(e) => update(r.id, { payDate: e.target.value })} /></td>
               <td><input className="amount" value={r.amount} onChange={(e) => update(r.id, { amount: e.target.value.trim() })} /></td>
+              <td>
+                <select className="short" value={r.currency} onChange={(e) => update(r.id, { currency: e.target.value })}>
+                  {[...new Set([...CURRENCIES, r.currency])].map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </td>
               <td>
                 <select value={r.kind} onChange={(e) => update(r.id, { kind: e.target.value as DividendKind })} className={r.kind === "" ? "needs" : ""}>
                   <option value="">— confirm —</option>
@@ -207,7 +236,7 @@ export function DividendImport({ vault, watchlist }: { vault: FolderVault; watch
       {problems.length > 0 && <div className="warn"><p>Before saving:</p><ul>{problems.map((p, i) => <li key={i}>{p}</li>)}</ul></div>}
       {message && <p className={message.ok ? "ok" : "error"}>{message.text}</p>}
       <p>
-        <button className="primary" disabled={busy || problems.length > 0} onClick={() => void save()}>Save to vault</button>{" "}
+        <button className="primary" disabled={busy || problems.length > 0 || rows.length === 0} onClick={() => void save()}>Save to vault</button>{" "}
         <button disabled={busy} onClick={() => setRows(null)}>Back</button>
       </p>
     </div>

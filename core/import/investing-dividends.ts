@@ -29,6 +29,10 @@ export interface DividendDraft {
   suggestedKind: DividendKindSuggestion;
   warnings: string[];
   source: string;
+  /** Currency code shown by the site ("AUD"), or absent/"" if not stated */
+  currency?: string;
+  /** Probably the same payment as a neighbouring row */
+  likelyDuplicate?: boolean;
 }
 
 export interface DividendPasteResult {

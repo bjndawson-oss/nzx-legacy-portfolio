@@ -52,6 +52,7 @@ export type MissingReason =
   | "zero_base"
   | "volume_missing"
   | "unadjusted_corporate_action"
+  | "currency_mismatch"
   | "manual_not_entered";
 
 export const MISSING_TEXT: Record<MissingReason, string> = {
@@ -64,6 +65,7 @@ export const MISSING_TEXT: Record<MissingReason, string> = {
   zero_base: "starting value is zero",
   volume_missing: "trading volume missing on too many days",
   unadjusted_corporate_action: "a corporate action in the period couldn't be adjusted for",
+  currency_mismatch: "dividends and price are in different currencies (exchange rates aren't loaded yet)",
   manual_not_entered: "manual figure not entered yet",
 };
 
@@ -137,6 +139,10 @@ export function computeMetrics(input: MetricsInput): MetricsSnapshot {
   const coverageFrom = input.dividends.length ? input.dividends.map((d) => d.exDate).sort()[0] ?? null : null;
   const adjDiv = (d: StoredDividend) => adjustDividend(d.exDate, new Dec(d.amountPerShare), input.actions);
   const isRegular = (d: StoredDividend) => d.kind === "ordinary" || d.kind === "pie_distribution";
+  const priceCurrency = lastRaw?.currency ?? "";
+  /** First dividend whose currency differs from the price currency (needs FX, not loaded yet). */
+  const foreign = (list: readonly StoredDividend[]) => list.find((d) => d.currency && priceCurrency && d.currency !== priceCurrency);
+  const fxMiss = (id: MetricId, d: StoredDividend) => miss(id, "fraction", "currency_mismatch", `dividends are in ${d.currency} but the price is in ${priceCurrency}; needs exchange rates (coming later)`);
 
   /** Unadjustable actions inside [from, to] make a metric missing. */
   const crossesUnadjusted = (from: IsoDate, to: IsoDate): MetricValue["missing"] => {
@@ -159,6 +165,8 @@ export function computeMetrics(input: MetricsInput): MetricsSnapshot {
     if (!coverageFrom) return miss("div_yield_ttm", "fraction", "no_dividend_data");
     if (coverageFrom > addDays(D, -365)) return miss("div_yield_ttm", "fraction", "dividend_coverage_short", `dividends stored from ${coverageFrom}; need a full year`);
     const inYear = divs.filter((d) => isRegular(d) && d.exDate > addDays(D, -365));
+    const fx = foreign(inYear);
+    if (fx) return fxMiss("div_yield_ttm", fx);
     const sum = inYear.reduce((s, d) => s.plus(adjDiv(d)), new Dec(0));
     return ok("div_yield_ttm", roundTo(sum.div(l.adj), 6), "fraction", [
       ["Dividends per share, last 12 months", `${sum.toFixed()} (${inYear.length} payment${inYear.length === 1 ? "" : "s"}${inYear.length ? `: ${inYear.map((d) => `${d.exDate} ${d.amountPerShare}`).join(", ")}` : ""})`],
@@ -258,12 +266,24 @@ export function computeMetrics(input: MetricsInput): MetricsSnapshot {
   const firstCompleteYear = coverageFrom ? (coverageFrom.slice(5) === "01-01" ? Number(coverageFrom.slice(0, 4)) : Number(coverageFrom.slice(0, 4)) + 1) : Infinity;
   const completeYears = coverageFrom ? Math.max(0, lastCompleteYear - firstCompleteYear + 1) : 0;
   const dps = (y: number) => divs.filter((d) => isRegular(d) && d.exDate.startsWith(`${y}-`)).reduce((s, d) => s.plus(adjDiv(d)), new Dec(0));
+  const yearCurrencies = (y: number) => new Set(divs.filter((d) => isRegular(d) && d.exDate.startsWith(`${y}-`)).map((d) => d.currency));
+  /** Earliest year of the run ending last year in which every dividend is in one currency (amounts can be compared). */
+  const sameCurrencyFrom = (() => {
+    const seen = new Set<string>();
+    let y = lastCompleteYear;
+    for (; y >= firstCompleteYear; y--) {
+      for (const c of yearCurrencies(y)) seen.add(c);
+      if (seen.size > 1) break;
+    }
+    return y + 1;
+  })();
   const covInputs: [string, string][] = coverageFrom ? [["Dividend history stored from", coverageFrom]] : [];
 
   m.div_growth_5y = guard("div_growth_5y", "fraction", `${lastCompleteYear - 5}-01-01`, () => {
     if (!coverageFrom) return miss("div_growth_5y", "fraction", "no_dividend_data");
     if (completeYears < 6) return miss("div_growth_5y", "fraction", "dividend_coverage_short", `${completeYears} complete year(s) stored; need 6`, covInputs);
     const y = lastCompleteYear;
+    if (sameCurrencyFrom > y - 5) return miss("div_growth_5y", "fraction", "currency_mismatch", `dividends change currency in ${sameCurrencyFrom - 1}–${sameCurrencyFrom}, so ${y - 5} and ${y} can't be compared`, covInputs);
     const a = dps(y - 5);
     const b = dps(y);
     const inputs: [string, string][] = [[`Dividends ${y - 5}`, a.toFixed()], [`Dividends ${y}`, b.toFixed()], ...covInputs];
@@ -284,7 +304,8 @@ export function computeMetrics(input: MetricsInput): MetricsSnapshot {
     if (!coverageFrom) return miss("div_cuts_10y", "count", "no_dividend_data");
     if (completeYears < 6) return miss("div_cuts_10y", "count", "dividend_coverage_short", `${completeYears} complete year(s) stored; need 6`, covInputs);
     const tol = new Dec(1).minus(new Dec(input.cutTolerancePct).div(100));
-    const from = Math.max(lastCompleteYear - 9, firstCompleteYear + 1);
+    if (lastCompleteYear - sameCurrencyFrom + 1 < 6) return miss("div_cuts_10y", "count", "currency_mismatch", `dividends change currency in ${sameCurrencyFrom - 1}–${sameCurrencyFrom}; fewer than 6 comparable years`, covInputs);
+    const from = Math.max(lastCompleteYear - 9, sameCurrencyFrom + 1);
     const cuts: number[] = [];
     for (let y = from; y <= lastCompleteYear; y++) if (dps(y).lt(dps(y - 1).mul(tol))) cuts.push(y);
     return ok("div_cuts_10y", String(cuts.length), "count", [
@@ -304,6 +325,8 @@ export function computeMetrics(input: MetricsInput): MetricsSnapshot {
       if (s.date > addDays(start, 7)) return miss(id, "fraction", "too_little_history", `prices from ${s.date}; need ${years} years`);
       if (!coverageFrom) return miss(id, "fraction", "no_dividend_data");
       if (coverageFrom > start) return miss(id, "fraction", "dividend_coverage_short", `dividends stored from ${coverageFrom}; need from ${start}`);
+      const fx = foreign(divs.filter((d) => d.exDate > s.date));
+      if (fx) return fxMiss(id, fx);
       let units = new Dec(1);
       let count = 0;
       for (const d of divs) {

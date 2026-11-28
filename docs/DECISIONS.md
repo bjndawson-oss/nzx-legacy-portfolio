@@ -156,3 +156,14 @@ Proposed response: see D-20.
 - Liquidity needs ≥ 20 trading days (the spec only set the volume rule); NZX holidays aren't known yet, so "5 trading days" counts weekdays.
 - First run on the owner's data: all scores show Insufficient data, as expected. 6 companies had only a 1-month price download,
   and no dividends are loaded yet. Volatility (a ranked measure) needs at least 5 companies with a year of prices.
+
+### D-26 — dividends.co.nz paste reader; dividends in another currency (2026-11-28, Accepted)
+- The dividend paste screen now reads dividends.co.nz tables as well as investing.com, and detects which one was pasted.
+  Manual copying for personal reference only (the site forbids scraping, D-21). Only ex-date, pay date and amount are used.
+- Amounts like "AUD 0.83" keep their currency; "$0.814" (no currency stated) gets a warning and defaults to the watchlist currency.
+- Older history can list one dividend twice, 1–3 days apart (~2.4% apart). The earlier-dated row is flagged as a likely
+  duplicate; one button removes them all after review. Weekend ex-dates are flagged.
+- Kinds aren't given by the site, so every row starts unconfirmed; one button sets all unconfirmed rows to Ordinary (PIE for funds).
+- Dividends in a different currency from the price (ANZ: AUD dividends, NZD price on NZX) can't be used for yield or total
+  return until exchange rates are loaded (Phase 1 FX), so those show `currency_mismatch`. Growth and cuts compare only the
+  run of years, ending last year, in which every dividend is in one currency. Streak is currency-independent.

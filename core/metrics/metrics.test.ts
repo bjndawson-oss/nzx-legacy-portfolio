@@ -154,6 +154,34 @@ describe("dividend metrics", () => {
   });
 });
 
+describe("dividends in another currency (e.g. AUD dividends, NZD price)", () => {
+  const prices = flat("2019-01-01", 2050, 4.4);
+  const aud = (exDate: IsoDate, amount: string) => ({ ...div(exDate, amount), currency: "AUD" });
+  const asOf = prices.at(-1)!.date;
+
+  it("yield and total return need exchange rates → missing with a clear reason", () => {
+    const s = run({ prices, asOf, dividends: [aud("2020-03-01", "0.1"), aud("2026-03-01", "0.1")] });
+    expect(s.metrics.div_yield_ttm.missing?.reason).toBe("currency_mismatch");
+    expect(s.metrics.div_yield_ttm.missing?.detail).toContain("AUD but the price is in NZD");
+  });
+
+  it("growth and cuts compare years in one currency; a switch further back is ignored", () => {
+    const dividends = [div("2016-03-01", "0.8"), div("2017-03-01", "0.8")];
+    for (let y = 2018; y <= 2025; y++) dividends.push(aud(`${y}-03-01`, y === 2021 ? "0.3" : "0.5"));
+    const s = run({ prices, asOf, dividends });
+    expect(s.metrics.div_growth_5y.value).toBe("0.000000");
+    expect(s.metrics.div_cuts_10y.value).toBe("1");
+    expect(s.metrics.div_cuts_10y.inputs[0]![1]).toBe("2019–2025 (7 years)");
+    expect(s.metrics.div_streak.value).toBe("9");
+  });
+
+  it("growth across a currency switch is missing", () => {
+    const dividends = [div("2019-03-01", "0.8"), div("2020-03-01", "0.8")];
+    for (let y = 2021; y <= 2025; y++) dividends.push(aud(`${y}-03-01`, "0.5"));
+    expect(run({ prices, asOf, dividends }).metrics.div_growth_5y.missing?.reason).toBe("currency_mismatch");
+  });
+});
+
 describe("warnings for unexplained big moves", () => {
   const prices = series("2026-03-02", [...Array.from({ length: 20 }, () => "8.20"), ...Array.from({ length: 10 }, () => "6.36")]);
   const jumpDate = prices[20]!.date;
