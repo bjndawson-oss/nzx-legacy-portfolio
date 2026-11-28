@@ -19,6 +19,7 @@ describe("personal-data guard", () => {
       "NZX-Legacy-Vault/settings.json",
       "app/score-log/2026-W48.json",
       "scoring-config.json",
+      "private/watchlist.csv",
     ];
     expect(findPersonalData(paths.map((p) => file(p))).map((v) => v.path)).toEqual(paths);
   });

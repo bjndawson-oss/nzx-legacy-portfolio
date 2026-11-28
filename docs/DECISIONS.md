@@ -129,3 +129,10 @@ Proposed response: see D-20.
 - Earlier docs put `universe.csv` in the public repo. A list of tickers the owner holds is personal, so the universe/watchlist
   now lives **only in the vault**. The repo never contains tickers the owner holds.
 - First watchlist (owner's NZX holdings): 8 companies scored, 9 funds/ETFs tracked only. Kept in the vault, not here.
+
+### D-24 — Vault on a USB thumb drive (2026-11-28, Accepted — resolves O-02)
+- Vault = a folder on the owner's USB stick (removable, NTFS, ~118 GB). Writing from the work PC was tested and works.
+- The owner created `Backups/` and `Market_Data_Files/` subfolders; the app adopts these names (downloads drop-in = `Market_Data_Files`).
+- `Backups/` on the same stick is for quick restores only. A **second backup location off the stick** (e.g. personal OneDrive)
+  is strongly recommended, and the app will prompt for it. Thumb drives are the least reliable storage, so 2 copies in 2 places is the rule.
+- Drive letter may change between PCs; the app re-asks for the folder (browser security also asks once per session).
