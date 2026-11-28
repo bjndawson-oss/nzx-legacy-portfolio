@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Disclaimer, DISCLAIMER_TEXT, hasAcknowledged } from "./pages/Disclaimer.tsx";
 import { VaultConnect } from "./pages/VaultConnect.tsx";
 import { WatchlistPage } from "./pages/WatchlistPage.tsx";
+import { ImportPage } from "./pages/ImportPage.tsx";
+import { DataStatusPage } from "./pages/DataStatusPage.tsx";
 import type { FolderVault } from "./vault/folder-vault.ts";
 
 type Tab = "watchlist" | "import" | "status";
@@ -31,8 +33,8 @@ export function App() {
           ))}
         </nav>
         {tab === "watchlist" && <WatchlistPage vault={vault} />}
-        {tab === "import" && <ComingSoon what="Import price files and dividend tables" />}
-        {tab === "status" && <ComingSoon what="Data status" />}
+        {tab === "import" && <ImportPage vault={vault} />}
+        {tab === "status" && <DataStatusPage vault={vault} />}
       </>
     );
 
@@ -52,11 +54,3 @@ export function App() {
   );
 }
 
-function ComingSoon({ what }: { what: string }) {
-  return (
-    <section className="card">
-      <h2>{what}</h2>
-      <p className="muted">Coming next in Phase 1.</p>
-    </section>
-  );
-}

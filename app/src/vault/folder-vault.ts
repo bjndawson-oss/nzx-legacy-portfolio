@@ -1,3 +1,5 @@
+import { nowStamp } from "../clock.ts";
+
 /**
  * FolderVault: your private data as plain files in a folder you choose, e.g. on your USB stick
  * (docs/02-architecture.md §6.3, §8; DECISIONS D-24). Nothing here ever leaves your computer.
@@ -71,6 +73,19 @@ export class FolderVault {
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
 
+  /** Files in a subfolder with size and modified time (folder is created if missing). */
+  async listFiles(folder: string): Promise<{ name: string; size: number; lastModified: number }[]> {
+    let dir = this.root;
+    for (const part of folder.split("/").filter((p) => p !== "")) dir = await dir.getDirectoryHandle(part, { create: true });
+    const out: { name: string; size: number; lastModified: number }[] = [];
+    for await (const h of dir.values()) {
+      if (h.kind !== "file") continue;
+      const f = await (h as FileSystemFileHandle).getFile();
+      out.push({ name: h.name, size: f.size, lastModified: f.lastModified });
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
   async readInfo(): Promise<VaultInfo | null> {
     const text = await this.read(VAULT_INFO_FILE);
     if (text === null) return null;
@@ -88,7 +103,7 @@ export class FolderVault {
     const info: VaultInfo = {
       schema: "vault",
       schema_version: 1,
-      created_at: new Date().toISOString(),
+      created_at: nowStamp(),
       note: "Private data for NZX Legacy Portfolio. Plain CSV/JSON files. Never upload this folder anywhere public.",
     };
     await this.writeAtomic(VAULT_INFO_FILE, JSON.stringify(info, null, 2) + "\n");

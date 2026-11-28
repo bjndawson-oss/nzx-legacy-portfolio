@@ -136,3 +136,5 @@ Proposed response: see D-20.
 - `Backups/` on the same stick is for quick restores only. A **second backup location off the stick** (e.g. personal OneDrive)
   is strongly recommended, and the app will prompt for it. Thumb drives are the least reliable storage, so 2 copies in 2 places is the rule.
 - Drive letter may change between PCs; the app re-asks for the folder (browser security also asks once per session).
+- Update 2026-11-28: the owner set up the vault in a subfolder of the stick and moved `Backups/` and `Market_Data_Files/`
+  inside it. The first end-to-end test passed: connect → set up → edit watchlist → save from Edge on the work PC.

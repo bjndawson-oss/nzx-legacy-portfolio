@@ -43,10 +43,20 @@ describe("personal-data guard", () => {
     expect(findPersonalData([file("a.csv", "﻿# schema=snapshots v1")])).toHaveLength(1);
   });
 
-  it("allows public market data and normal source files", () => {
+  it("blocks vault market-data files by name or contents (D-20: market data is never published)", () => {
+    const blocked = [
+      file("x/prices/NZX-ABC.csv", "# schema=prices v1"),
+      file("x/dividends/NZX-ABC.csv", "# schema=dividends v1"),
+      file("market-decisions.csv"),
+      file("import-log.csv"),
+      file("Temp/Market_Data_Files/ABC.csv"),
+    ];
+    expect(findPersonalData(blocked)).toHaveLength(blocked.length);
+  });
+
+  it("allows normal source files", () => {
     const ok = [
-      file("public-data/prices/AIR.csv", "# schema=prices v1"),
-      file("public-data/universe.csv", "# schema=universe v1"),
+      file("core/market/store.ts", "/**"),
       file("core/ledger/replay.ts", "import x from 'y';"),
       file(".vscode/settings.json", "{"),
       file("docs/03-data-model.md", "# 03 — Data model"),

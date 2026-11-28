@@ -30,6 +30,9 @@ const FORBIDDEN_NAME_PATTERNS: ReadonlyArray<{ pattern: RegExp; reason: string }
   { pattern: /(^|\/)favourites[^/]*\.csv$/i, reason: "favourites" },
   { pattern: /(^|\/)manual-metrics[^/]*\.csv$/i, reason: "manual metrics" },
   { pattern: /(^|\/)watchlist[^/]*\.csv$/i, reason: "watchlist (reveals your holdings)" },
+  { pattern: /(^|\/)market-decisions[^/]*\.csv$/i, reason: "your decisions on market data" },
+  { pattern: /(^|\/)import-log[^/]*\.csv$/i, reason: "your import log" },
+  { pattern: /(^|\/)Market_Data_Files\//i, reason: "downloaded market data (not ours to publish)" },
   { pattern: /(^|\/)scoring-config[^/]*\.json$/i, reason: "scoring weights" },
   { pattern: /(^|\/)score-log\//i, reason: "score log" },
   { pattern: /(^|\/)NZX-Legacy-Vault\//i, reason: "vault folder" },
@@ -46,6 +49,11 @@ const PRIVATE_SCHEMAS = new Set([
   "favourites",
   "manual-metrics",
   "watchlist",
+  // Market data kept in the vault: the sources' terms forbid redistribution (D-19..D-21).
+  "prices",
+  "dividends",
+  "market-decisions",
+  "import-log",
 ]);
 
 const SCHEMA_HEADER = /^﻿?#\s*schema=([a-z0-9-]+)/i;
